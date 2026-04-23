@@ -1,0 +1,17 @@
+{
+  "name": "bloquinho_flash",
+  "version": "1.0.0",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "package": "electron-packager . bloquinho --platform=win32 --arch=x64 --overwrite --asar"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "description": "",
+  "devDependencies": {
+    "electron": "^41.2.1",
+    "electron-packager": "^17.1.2"
+  }
+}

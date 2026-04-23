@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>Notas Flash</title>
+    <style>
+        body { font-family: 'Segoe UI', sans-serif; background: #f4f4f9; padding: 20px; color: #333; }
+        h1 { color: #2c3e50; }
+        .macro { background: #fff; padding: 15px; border-radius: 8px; box-shadow: 0 2px 5px rgba(0,0,0,0.1); margin-bottom: 20px; }
+        input { border: 1px solid #ddd; padding: 5px; border-radius: 4px; width: 80px; margin-right: 10px; }
+        .notas { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 15px; }
+.nota { 
+        background: #fff; padding: 15px; border-radius: 8px; 
+        box-shadow: 0 2px 5px rgba(0,0,0,0.1); 
+        border-left: 5px solid #3498db; 
+        display: flex; flex-direction: column; justify-content: space-between;
+    }
+    .acoes { margin-top: 10px; display: flex; gap: 5px; }
+    button { 
+        padding: 5px 10px; cursor: pointer; border: none; 
+        border-radius: 4px; background: #e0e0e0; transition: 0.3s;
+    }
+    button:hover { background: #d0d0d0; }
+    button.excluir { color: #e74c3c; }
+    button.copiar { color: #27ae60; }
+    </style>
+</head>
+<body>
+    <section>
+        <h1>Notas Flash</h1>
+    </section>
+
+    <section class="macro">
+            <div class="macro">
+                <h3>Configurações:</h3>
+                Atalho: <input type="text" id="inputAtalho" placeholder="Clique e aperte..." readonly>
+                <button onclick="salvarAtalho()">Salvar Atalho</button>
+            </div>
+    </section>
+
+    <section class="notas">
+
+</body>
+</html>
+
+<script>
+    window.onload = () => {
+    const salvo = localStorage.getItem('meuAtalho');
+    if (salvo) {
+        document.getElementById('inputAtalho').value = salvo;
+        ipcRenderer.send('atualizar-atalho', salvo);
+    }
+};
+    const { ipcRenderer } = require('electron');
+
+    // 1. Receber a nota e adicionar na lista
+    ipcRenderer.on('adicionar-nota-na-lista', (event, texto) => {
+        const container = document.querySelector('.notas');
+        const novaNota = document.createElement('div');
+        novaNota.className = 'nota';
+        novaNota.innerHTML = `
+            <h3>Nova Nota</h3>
+            <p>${texto}</p>
+            <div class="acoes">
+                <button class="copiar">Copiar</button>
+                <button class="excluir">Excluir</button>
+            </div>
+        `;
+        container.appendChild(novaNota);
+    });
+
+    // 2. Lógica de Excluir (Delegação de evento)
+    document.querySelector('.notas').addEventListener('click', (e) => {
+        if (e.target.classList.contains('excluir')) {
+            e.target.closest('.nota').remove();
+        }
+        if (e.target.classList.contains('copiar')) {
+            const textoParaCopiar = e.target.closest('.nota').querySelector('p').innerText;
+            navigator.clipboard.writeText(textoParaCopiar).then(() => {});
+        }
+    });
+
+    const inputAtalho = document.getElementById('inputAtalho');
+
+    function salvarAtalho() {
+        const novoAtalho = inputAtalho.dataset.physical || inputAtalho.value;
+        localStorage.setItem('meuAtalho', novoAtalho);
+        ipcRenderer.send('atualizar-atalho', novoAtalho);
+        alert('Atalho atualizado para: ' + (inputAtalho.dataset.display || novoAtalho));
+    }
+
+    // Simples: captura o código físico (`e.code`) e inclui o lado do modificador
+    // Exemplo salvo: "ControlRight+AltLeft+KeyN" — display amigável: "Ctrl(R)+Alt(L)+N"
+    function friendly(code) {
+        if (!code) return '';
+        if (code === 'ControlLeft') return 'Ctrl(L)';
+        if (code === 'ControlRight') return 'Ctrl(R)';
+        if (code === 'ShiftLeft') return 'Shift(L)';
+        if (code === 'ShiftRight') return 'Shift(R)';
+        if (code === 'AltLeft') return 'Alt(L)';
+        if (code === 'AltRight') return 'Alt(R)';
+        if (code.startsWith('Key')) return code.slice(3).toUpperCase();
+        if (code.startsWith('Digit')) return code.slice(5);
+        if (code.startsWith('Numpad')) return 'Numpad' + code.slice(6);
+        return code;
+    }
+
+    inputAtalho.addEventListener('keydown', (e) => {
+        e.preventDefault();
+        const parts = [];
+
+        // Preferir códigos físicos (incluem Left/Right)
+        if (e.code && (e.code.startsWith('Control') || e.code.startsWith('Shift') || e.code.startsWith('Alt') || e.code.startsWith('Meta'))) {
+            // Se pressionou uma modificadora específica, registra-a
+            parts.push(e.code);
+        } else {
+            // Se há modificadores ativos, tenta pegar os lados a partir de `e.code` do evento
+            // Caso não seja possível identificar o lado, usa o nome genérico
+            if (e.getModifierState && e.getModifierState('Control')) {
+                parts.push(e.code && e.code.startsWith('Control') ? e.code : (e.ctrlKey ? 'Control' : 'Control'));
+            }
+            if (e.getModifierState && e.getModifierState('Alt')) {
+                parts.push(e.code && e.code.startsWith('Alt') ? e.code : (e.altKey ? 'Alt' : 'Alt'));
+            }
+            if (e.getModifierState && e.getModifierState('Shift')) {
+                parts.push(e.code && e.code.startsWith('Shift') ? e.code : (e.shiftKey ? 'Shift' : 'Shift'));
+            }
+            if (e.code) parts.push(e.code);
+        }
+
+        // Remove vazios e duplicatas mantendo ordem
+        const final = Array.from(new Set(parts.filter(Boolean)));
+        inputAtalho.dataset.physical = final.join('+');
+        inputAtalho.value = final.map(friendly).join('+') || final.join('+');
+    });
+</script>
